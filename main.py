@@ -1,10 +1,11 @@
-from fastapi import FastAPI, Depends, HTTPException, Header
+from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional
 import models
 from database import engine, SessionLocal
-
+from pypdf import PdfReader
+import io
 # Uygulama başladığında veritabanı tablolarını otomatik oluşturur
 models.Base.metadata.create_all(bind=engine)
 
@@ -54,3 +55,35 @@ def create_document(doc: DocumentCreate, db: Session = Depends(get_db)):
 def get_documents(db: Session = Depends(get_db)):
     records = db.query(models.DocumentRecord).all()
     return records
+
+@app.post("/documents/upload", dependencies=[Depends(verify_api_key)])
+async def upload_pdf(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Sadece PDF dosyaları yüklenebilir.")
+
+    contents = await file.read()
+    pdf_reader = PdfReader(io.BytesIO(contents))
+
+    extracted_text = ""
+    for page in pdf_reader.pages:
+        extracted_text += (page.extract_text() or "") + "\n"
+
+    clean_text = extracted_text.strip()
+
+    # Veritabanına kaydet
+    new_record = models.DocumentRecord(
+        filename=file.filename,
+        raw_text=clean_text,
+        status="Extracted"  # Metin çıkarıldı, AI analizi bekliyor
+    )
+    db.add(new_record)
+    db.commit()
+    db.refresh(new_record)
+
+    return {
+        "message": "PDF okundu ve veritabanına kaydedildi",
+        "id": new_record.id,
+        "filename": new_record.filename,
+        "page_count": len(pdf_reader.pages),
+        "status": new_record.status
+    }
