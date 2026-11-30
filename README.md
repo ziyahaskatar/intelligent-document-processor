@@ -46,7 +46,7 @@ All endpoints require the `x-api-key` header.
 
 1. **Clone the repository and create a virtual environment:**
    ```bash
-   git clone [https://github.com/](https://github.com/)ziyahaskatar/intelligent-document-processor.git
+   git clone https://github.com/ziyahaskatar/intelligent-document-processor.git
    cd intelligent-document-processor
    python -m venv .venv
    .venv\Scripts\activate
